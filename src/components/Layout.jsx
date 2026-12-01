@@ -30,6 +30,7 @@ const NAV = [
       { to: '/tariflar', icon: 'crown', label: 'Umumiy tariflar' },
       { to: '/bot-tariflar', icon: 'layers', label: 'Bot tariflari' },
       { to: '/turlar', icon: 'shapes', label: 'Bot turlari' },
+      { to: '/shablonlar', icon: 'refresh', label: 'Shablonlar (yangilash)' },
     ],
   },
   {

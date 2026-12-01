@@ -15,6 +15,7 @@ const Channels = lazy(() => import('./pages/Channels'));
 const Plans = lazy(() => import('./pages/Plans'));
 const BotPlans = lazy(() => import('./pages/BotPlans'));
 const Types = lazy(() => import('./pages/Types'));
+const Templates = lazy(() => import('./pages/Templates'));
 const Chat = lazy(() => import('./pages/Chat'));
 const ChatThread = lazy(() => import('./pages/ChatThread'));
 const AI = lazy(() => import('./pages/AI'));
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/tariflar" element={<Plans />} />
           <Route path="/bot-tariflar" element={<BotPlans />} />
           <Route path="/turlar" element={<Types />} />
+          <Route path="/shablonlar" element={<Templates />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/chat/:uid" element={<ChatThread />} />
           <Route path="/ai" element={<AI />} />
