@@ -14,6 +14,9 @@ const BOARDS = [
 ];
 
 const QUICK = [
+  { to: '/botlar?holat=expiring', icon: 'bot', label: 'Tugayotgan botlar', hint: 'Muddatni uzaytirish' },
+  { to: '/tolovlar?status=pending', icon: 'wallet', label: 'Kutilayotgan to‘lovlar', hint: 'Tasdiqlash / rad etish' },
+  { to: '/tizim', icon: 'shield', label: 'Tizim holati', hint: 'Xatolar va tekshiruv' },
   { to: '/platforma', icon: 'megaphone', label: 'E’lon yuborish', hint: 'Barcha foydalanuvchilarga' },
   { to: '/promokodlar', icon: 'ticket', label: 'Promokod yaratish', hint: 'Mukofotli kod' },
   { to: '/shablonlar', icon: 'refresh', label: 'Shablonlarni tarqatish', hint: 'Botlarni yangilash' },
@@ -33,10 +36,13 @@ function greeting() {
 export default function Dashboard() {
   const state = useAsync(() => api.get('/admin/dashboard.php'), []);
   const platform = useAsync(() => api.get('/admin/platform.php').catch(() => null), []);
+  // Yangi boshqaruv endpointlari hostingga yuklanmagan bo'lsa — jim o'tkazib yuboriladi
+  const bots = useAsync(() => api.get('/admin/x_bots.php?per=10').catch(() => null), []);
+  const pays = useAsync(() => api.get('/admin/x_payments.php?status=pending&days=30&per=10').catch(() => null), []);
   const { unread } = useBadges();
   const [tab, setTab] = useState('balance');
 
-  useInterval(() => { state.reload(); platform.reload(); }, 60000);
+  useInterval(() => { state.reload(); platform.reload(); bots.reload(); pays.reload(); }, 60000);
 
   const p = platform.data;
 
@@ -54,6 +60,9 @@ export default function Dashboard() {
           const board = Array.isArray(leaderboards?.[tab]) ? leaderboards[tab] : [];
           const pendingN = Number(stats.pendingRequests) || 0;
           const tasks = [
+            Number(pays.data?.summary?.pending_count) > 0 && { to: '/tolovlar?status=pending', tone: 'warning', icon: 'wallet', text: `${pays.data.summary.pending_count} ta to‘lov tasdiq kutmoqda` },
+            Number(bots.data?.summary?.expiring) > 0 && { to: '/botlar?holat=expiring', tone: 'warning', icon: 'clock', text: `${bots.data.summary.expiring} ta botning muddati 1–3 kunda tugaydi` },
+            Number(bots.data?.summary?.paused) > 0 && { to: '/botlar?holat=paused', tone: 'neutral', icon: 'ban', text: `${bots.data.summary.paused} ta bot to‘xtatilgan` },
             pendingN > 0 && { to: '/sorovlar', tone: 'warning', icon: 'inbox', text: `${pendingN} ta so‘rov javob kutmoqda` },
             unread > 0 && { to: '/chat', tone: 'info', icon: 'chat', text: `Chatda ${unread} ta o‘qilmagan xabar` },
             Number(p?.errors24h) > 0 && { to: '/platforma', tone: 'danger', icon: 'alert', text: `So‘nggi 24 soatda ${p.errors24h} ta xato` },
@@ -79,10 +88,10 @@ export default function Dashboard() {
               <StatGrid>
                 <StatCard icon="users" label="Foydalanuvchilar" value={formatNumber(stats.totalUsers)} to="/foydalanuvchilar"
                   hint={Number(stats.todayUsers) > 0 ? `Bugun +${formatNumber(stats.todayUsers)}` : undefined} />
-                <StatCard icon="bot" label="Faol botlar" value={formatNumber(stats.activeBots)} tone="info" />
+                <StatCard icon="bot" label="Faol botlar" value={formatNumber(stats.activeBots)} tone="info" to="/botlar" hint={bots.data ? `Jami ${formatNumber(bots.data.summary.total)}` : undefined} />
                 <StatCard icon="wallet" label="Umumiy balans" value={formatCompact(stats.totalBalance)} title={formatMoney(stats.totalBalance)} tone="warn" hint="so‘m, foydalanuvchilar hisobida" />
                 {p ? (
-                  <StatCard icon="trend" label="Daromad (30 kun)" value={formatCompact(p.revenue30d)} title={formatMoney(p.revenue30d)} tone="success" hint="so‘m" to="/platforma" />
+                  <StatCard icon="trend" label="Daromad (30 kun)" value={formatCompact(p.revenue30d)} title={formatMoney(p.revenue30d)} tone="success" hint="so‘m" to="/tolovlar" />
                 ) : (
                   <StatCard icon="inbox" label="Kutilayotgan so‘rovlar" value={formatNumber(pendingN)} tone={pendingN ? 'warn' : undefined} to="/sorovlar" />
                 )}
@@ -125,7 +134,7 @@ export default function Dashboard() {
                         <li key={`${tab}-${e.user_id}`} className="list-row">
                           <span className={`rank rank-${e.rank}`}>{e.rank <= 3 ? ['🥇', '🥈', '🥉'][e.rank - 1] : `#${e.rank}`}</span>
                           <div className="grow">
-                            <div className="strong">{e.ism || '—'}</div>
+                            <Link className="strong link-plain" to={`/foydalanuvchilar/${e.user_id}`}>{e.ism || '—'}</Link>
                             <div className="muted small"><IdTag id={e.user_id} /></div>
                           </div>
                           <span className="strong nowrap">{tab === 'balance' ? formatMoney(e.value) : `${formatNumber(e.value)} ta`}</span>
@@ -147,7 +156,7 @@ export default function Dashboard() {
                           {users.map((u) => (
                             <tr key={u.user_id}>
                               <td><IdTag id={u.user_id} /></td>
-                              <td><Link className="link-plain" to={`/foydalanuvchilar?q=${encodeURIComponent(u.user_id)}`}>{u.login}</Link></td>
+                              <td><Link className="link-plain" to={`/foydalanuvchilar/${encodeURIComponent(u.user_id)}`}>{u.login}</Link></td>
                               <td className="ta-r nowrap">{formatMoney(u.pul)}</td>
                               <td><Badge tone={u.tarif && u.tarif !== 'oddiy' ? 'accent' : 'neutral'}>{u.tarif || 'oddiy'}</Badge></td>
                             </tr>

@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAsync, useDebounced } from '../lib/hooks';
-import { errMsg, formatDate, formatMoney, formatNumber } from '../lib/format';
-import Icon from '../components/Icon';
+import { downloadCsv, formatCompact, formatDate, formatMoney, formatNumber } from '../lib/format';
 import {
-  AsyncView, Badge, Button, Card, DataTable, Drawer, EmptyState, IdTag, KV, PageHeader, SearchInput, Tabs, UpdatedAt,
-  useConfirm, useToast,
+  AsyncView, Badge, Button, Card, EmptyState, IdTag, PageHeader, Pagination, RefreshButton, SearchInput, Select, StatCard, StatGrid, Tabs, UpdatedAt,
 } from '../components/ui';
 
 const FILTERS = [
@@ -15,166 +13,108 @@ const FILTERS = [
   ['blocked', 'Bloklangan'],
   ['paid', 'Pullik tarif'],
   ['bots', 'Boti bor'],
+  ['rich', 'Balansi bor'],
+];
+const SORTS = [
+  ['new', 'Avval yangilari'],
+  ['old', 'Avval eskilari'],
+  ['balance', 'Balans bo‘yicha'],
+  ['bots', 'Botlar soni bo‘yicha'],
 ];
 
-// Drawer'da chiroyli nom bilan ko'rsatiladigan maydonlar; qolganlari xom ko'rinishda chiqadi.
-const LABELS = {
-  user_id: 'Telegram ID', ism: 'Ism', login: 'Login', username: 'Username', email: 'Email', tel: 'Telefon', phone: 'Telefon',
-  pul: 'Balans', balance: 'Balans', tarif: 'Tarif', tarif_muddat: 'Tarif muddati', bots: 'Botlar', blocked: 'Holat',
-  referal: 'Referallar', referrals: 'Referallar', sana: 'Ro‘yxatdan o‘tgan', created_at: 'Ro‘yxatdan o‘tgan', last_seen: 'Oxirgi faollik',
-};
-
 export default function Users() {
-  const toast = useToast();
-  const confirm = useConfirm();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
-  const [filter, setFilter] = useState('all');
-  const [open, setOpen] = useState(null);
+  const filter = params.get('filter') || 'all';
+  const sort = params.get('sort') || 'new';
+  const page = Number(params.get('page') || 1);
   const dq = useDebounced(q.trim());
-  const [busyId, setBusyId] = useState(null);
-  const state = useAsync(() => api.get(`/admin/users.php?q=${encodeURIComponent(dq)}`), [dq]);
 
-  // URL'dagi ?q= bilan sinxron (Ctrl+K va boshqa sahifalardan kelganda)
-  useEffect(() => {
-    const fromUrl = params.get('q') || '';
-    if (fromUrl !== dq) setQ(fromUrl);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
-  useEffect(() => {
-    const cur = params.get('q') || '';
-    if (dq !== cur) setParams(dq ? { q: dq } : {}, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dq]);
+  const set = (patch) => {
+    const next = Object.fromEntries(params.entries());
+    Object.entries(patch).forEach(([k, v]) => {
+      if (v === '' || v == null || (k === 'page' && v === 1) || (k === 'filter' && v === 'all') || (k === 'sort' && v === 'new')) delete next[k];
+      else next[k] = String(v);
+    });
+    setParams(next, { replace: true });
+  };
+  // Ctrl+K dan ?q= bilan kelganda
+  useEffect(() => { const u = params.get('q') || ''; if (u !== dq) setQ(u); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [params.get('q')]);
+  useEffect(() => { if ((params.get('q') || '') !== dq) set({ q: dq, page: 1 }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dq]);
 
-  const users = state.data?.users || [];
-  const counts = useMemo(() => ({
-    all: users.length,
-    active: users.filter((u) => !Number(u.blocked)).length,
-    blocked: users.filter((u) => Number(u.blocked)).length,
-    paid: users.filter((u) => u.tarif && u.tarif !== 'oddiy').length,
-    bots: users.filter((u) => Number(u.bots) > 0).length,
-  }), [users]);
+  const qs = new URLSearchParams({ q: dq, filter, sort, page: String(page), per: '50' }).toString();
+  const state = useAsync(() => api.get(`/admin/x_users.php?${qs}`), [qs]);
 
-  const rows = useMemo(() => users.filter((u) => {
-    if (filter === 'active') return !Number(u.blocked);
-    if (filter === 'blocked') return !!Number(u.blocked);
-    if (filter === 'paid') return u.tarif && u.tarif !== 'oddiy';
-    if (filter === 'bots') return Number(u.bots) > 0;
-    return true;
-  }), [users, filter]);
+  // Aniq Telegram ID bitta natija bersa — to'g'ridan-to'g'ri profilga
+  const onEnter = (e) => {
+    const u = state.data?.users;
+    if (e.key === 'Enter' && u?.length === 1) navigate(`/foydalanuvchilar/${u[0].user_id}`);
+  };
 
-  async function toggle(u) {
-    const blocking = !Number(u.blocked);
-    const ok = await confirm(blocking
-      ? { title: 'Foydalanuvchini bloklash', message: `${u.ism || u.login || u.user_id} bloklansinmi? U platformadan foydalana olmaydi.`, confirmText: 'Bloklash' }
-      : { title: 'Blokdan chiqarish', message: `${u.ism || u.login || u.user_id} blokdan chiqarilsinmi?`, confirmText: 'Blokdan chiqarish', danger: false });
-    if (!ok) return;
-    setBusyId(u.user_id);
-    try {
-      await api.post('/admin/users.php', { user_id: u.user_id, amal: blocking ? 'block' : 'unblock' });
-      toast.success(blocking ? 'Foydalanuvchi bloklandi.' : 'Blok olib tashlandi.');
-      const patch = (x) => (x.user_id === u.user_id ? { ...x, blocked: blocking ? 1 : 0 } : x);
-      state.setData((d) => ({ ...d, users: d.users.map(patch) }));
-      setOpen((o) => (o && o.user_id === u.user_id ? patch(o) : o));
-    } catch (err) {
-      toast.error(errMsg(err));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const hasMoney = users.some((u) => u.pul !== undefined);
-
-  const columns = [
-    {
-      key: 'ism', label: 'Foydalanuvchi', sort: (u) => u.ism || u.login,
-      render: (u) => (
-        <div className="row gap-sm">
-          <div className={`avatar avatar-sm ${Number(u.blocked) ? 'avatar-danger' : ''}`}>{(u.ism || u.login || '?').slice(0, 1).toUpperCase()}</div>
-          <div className="minw0">
-            <div className="strong clamp">{u.ism || u.login || '—'}</div>
-            {u.login && u.ism && <div className="muted small clamp">{u.login}</div>}
-          </div>
-        </div>
-      ),
-      csv: (u) => u.ism || u.login,
-    },
-    { key: 'user_id', label: 'ID', render: (u) => <IdTag id={u.user_id} /> },
-    { key: 'tarif', label: 'Tarif', render: (u) => <Badge tone={u.tarif && u.tarif !== 'oddiy' ? 'accent' : 'neutral'}>{u.tarif || 'oddiy'}</Badge>, csv: (u) => u.tarif || 'oddiy' },
-    { key: 'bots', label: 'Botlar', align: 'right', render: (u) => formatNumber(u.bots ?? 0) },
-    hasMoney && { key: 'pul', label: 'Balans', align: 'right', render: (u) => <span className="nowrap">{formatMoney(u.pul)}</span> },
-    { key: 'blocked', label: 'Holat', render: (u) => (Number(u.blocked) ? <Badge tone="danger">Bloklangan</Badge> : <Badge tone="success">Faol</Badge>), csv: (u) => (Number(u.blocked) ? 'Bloklangan' : 'Faol') },
-    {
-      key: '_act', label: '', sort: false, csv: false, className: 'ta-r',
-      render: (u) => (
-        <div className="row gap-xs justify-end" onClick={(e) => e.stopPropagation()}>
-          <Link className="btn btn-ghost btn-icon" to={`/chat/${u.user_id}`} aria-label="Chat" title="Chat"><Icon name="chat" size={16} /></Link>
-          <Button size="sm" variant={Number(u.blocked) ? 'secondary' : 'danger-soft'} icon={Number(u.blocked) ? 'check' : 'ban'} loading={busyId === u.user_id} onClick={() => toggle(u)}>
-            <span className="hide-sm">{Number(u.blocked) ? 'Blokdan chiqarish' : 'Bloklash'}</span>
-          </Button>
-        </div>
-      ),
-    },
-  ].filter(Boolean);
+  const exportCsv = () => downloadCsv('foydalanuvchilar.csv', state.data?.users || [], [
+    ['user_id', 'Telegram ID'], ['ism', 'Ism'], ['login', 'Login'], ['tg_username', 'Username'], ['email', 'Email'], ['pul', 'Balans'], ['tarif', 'Tarif'], ['bots', 'Botlar'], [(u) => (u.blocked ? 'bloklangan' : 'faol'), 'Holat'],
+  ]);
 
   return (
-    <>
-      <PageHeader title="Foydalanuvchilar" subtitle="Qidirish, filtrlash, bloklash va chatni ochish" actions={<UpdatedAt ts={state.updatedAt} />} />
-      <Card padded={false}>
-        <div className="card-pad stack-sm">
-          <SearchInput value={q} onChange={setQ} placeholder="Login, Telegram ID yoki ism bo‘yicha qidirish" />
-          <Tabs value={filter} onChange={setFilter} items={FILTERS.map(([k, l]) => [k, l, counts[k], 'muted'])} />
-        </div>
-        <AsyncView state={state}>
-          {() => (
-            <DataTable
-              rows={rows}
-              columns={columns}
-              rowKey="user_id"
-              pageSize={25}
-              csvName={`foydalanuvchilar-${filter}`}
-              onRowClick={setOpen}
-              empty={<EmptyState icon="users" title="Hech narsa topilmadi" body={dq ? 'Qidiruv so‘zini o‘zgartirib ko‘ring.' : 'Bu filtrda foydalanuvchi yo‘q.'} />}
-            />
-          )}
-        </AsyncView>
-      </Card>
-      {state.data && users.length > 0 && <p className="muted small mt">Maslahat: qatorni bossangiz — foydalanuvchi haqidagi to‘liq ma’lumot ochiladi.</p>}
-
-      <Drawer
-        open={!!open}
-        onClose={() => setOpen(null)}
-        title={open ? open.ism || open.login || `ID ${open.user_id}` : ''}
-        footer={open && (
+    <div className="stack-lg">
+      <PageHeader
+        title="Foydalanuvchilar"
+        subtitle="Qidiring, filtrlang va foydalanuvchini bosib — balans, tarif, botlar, to‘lovlar va barcha amallar."
+        actions={<><UpdatedAt ts={state.updatedAt} /><RefreshButton state={state} /></>}
+      />
+      <AsyncView state={state} rows={6}>
+        {(d) => (
           <>
-            <Link className="btn btn-secondary btn-md" to={`/chat/${open.user_id}`}><Icon name="chat" size={17} />Chat</Link>
-            <Button variant={Number(open.blocked) ? 'primary' : 'danger'} icon={Number(open.blocked) ? 'check' : 'ban'} loading={busyId === open.user_id} onClick={() => toggle(open)}>
-              {Number(open.blocked) ? 'Blokdan chiqarish' : 'Bloklash'}
-            </Button>
+            <StatGrid>
+              <StatCard icon="users" label="Jami" value={formatNumber(d.summary.total)} />
+              <StatCard icon="crown" label="Pullik tarifda" tone="success" value={formatNumber(d.summary.paid)} />
+              <StatCard icon="ban" label="Bloklangan" tone={d.summary.blocked ? 'danger' : undefined} value={formatNumber(d.summary.blocked)} />
+              <StatCard icon="wallet" label="Umumiy balans" value={formatCompact(d.summary.balance)} title={formatMoney(d.summary.balance)} hint="Foydalanuvchilar hisobida" />
+            </StatGrid>
+            <Card padded={false}>
+              <div className="card-pad stack-sm">
+                <Tabs value={filter} onChange={(v) => set({ filter: v, page: 1 })} items={FILTERS} />
+                <div className="toolbar" onKeyDown={onEnter}>
+                  <SearchInput value={q} onChange={setQ} placeholder="Telegram ID, login, ism, email yoki @username…" className="grow" />
+                  <Select value={sort} onChange={(e) => set({ sort: e.target.value, page: 1 })} className="w-select">
+                    {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </Select>
+                  <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!d.users.length}>CSV</Button>
+                </div>
+              </div>
+              {d.users.length === 0 ? (
+                <EmptyState icon="users" title="Foydalanuvchi topilmadi" body={dq ? 'Qidiruv so‘zini o‘zgartirib ko‘ring.' : undefined} />
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th>Foydalanuvchi</th><th>Telegram ID</th><th className="ta-r">Balans</th><th>Tarif</th><th className="ta-r">Botlar</th><th>Holat</th><th>Ro‘yxatdan</th></tr></thead>
+                    <tbody>
+                      {d.users.map((u) => (
+                        <tr key={u.user_id} className="tr-click" onClick={() => navigate(`/foydalanuvchilar/${u.user_id}`)}>
+                          <td>
+                            <div className="strong">{u.ism || u.login || '—'}</div>
+                            <div className="muted small">{[u.login && `@${u.login}`, u.tg_username && `tg: @${String(u.tg_username).replace(/^@/, '')}`].filter(Boolean).join(' · ')}</div>
+                          </td>
+                          <td onClick={(e) => e.stopPropagation()}><IdTag id={u.user_id} /></td>
+                          <td className="ta-r nowrap">{formatMoney(u.pul)}</td>
+                          <td>{u.tarif && u.tarif !== 'oddiy' ? <Badge tone="accent">{u.tarif}</Badge> : <span className="muted">oddiy</span>}</td>
+                          <td className="ta-r">{u.bots ? <Link className="link" to={`/botlar?q=${u.user_id}`} onClick={(e) => e.stopPropagation()}>{u.bots}</Link> : <span className="muted">0</span>}</td>
+                          <td>{u.blocked ? <Badge tone="danger">Bloklangan</Badge> : <Badge tone="success">Faol</Badge>}</td>
+                          <td className="muted small nowrap">{formatDate(u.created_at || u.reg_sana || u.sana)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="card-pad-x">
+                <Pagination page={d.page} pages={d.pages} onPage={(p) => set({ page: p })} total={d.total} from={(d.page - 1) * d.per + 1} to={Math.min(d.page * d.per, d.total)} />
+              </div>
+            </Card>
           </>
         )}
-      >
-        {open && (
-          <div className="stack">
-            <div className="row gap-sm">
-              <div className={`avatar avatar-lg ${Number(open.blocked) ? 'avatar-danger' : ''}`}>{(open.ism || open.login || '?').slice(0, 1).toUpperCase()}</div>
-              <div>
-                <div className="strong">{open.ism || open.login}</div>
-                <div className="muted small"><IdTag id={open.user_id} /></div>
-              </div>
-            </div>
-            <KV items={Object.entries(open).map(([k, v]) => {
-              let val = v;
-              if (k === 'blocked') val = Number(v) ? <Badge tone="danger">Bloklangan</Badge> : <Badge tone="success">Faol</Badge>;
-              else if (k === 'pul' || k === 'balance') val = formatMoney(v);
-              else if (/sana|_at$|seen|muddat/.test(k) && v) val = formatDate(v);
-              else if (typeof v === 'object' && v !== null) val = <code className="pre">{JSON.stringify(v)}</code>;
-              return [LABELS[k] || k, val];
-            })} />
-          </div>
-        )}
-      </Drawer>
-    </>
+      </AsyncView>
+    </div>
   );
 }

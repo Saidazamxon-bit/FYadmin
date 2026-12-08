@@ -22,6 +22,13 @@ const ChatThread = lazy(() => import('./pages/ChatThread'));
 const AI = lazy(() => import('./pages/AI'));
 const Consents = lazy(() => import('./pages/Consents'));
 const Settings = lazy(() => import('./pages/Settings'));
+const UserDetail = lazy(() => import('./pages/UserDetail'));
+const Bots = lazy(() => import('./pages/Bots'));
+const BotDetail = lazy(() => import('./pages/BotDetail'));
+const Payments = lazy(() => import('./pages/Payments'));
+const Stats = lazy(() => import('./pages/Stats'));
+const System = lazy(() => import('./pages/System'));
+const Audit = lazy(() => import('./pages/Audit'));
 
 export default function App() {
   return (
@@ -33,6 +40,13 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/platforma" element={<Platform />} />
           <Route path="/foydalanuvchilar" element={<Users />} />
+          <Route path="/foydalanuvchilar/:id" element={<UserDetail />} />
+          <Route path="/botlar" element={<Bots />} />
+          <Route path="/botlar/:bot" element={<BotDetail />} />
+          <Route path="/tolovlar" element={<Payments />} />
+          <Route path="/statistika" element={<Stats />} />
+          <Route path="/tizim" element={<System />} />
+          <Route path="/jurnal" element={<Audit />} />
           <Route path="/sorovlar" element={<Requests />} />
           <Route path="/kartalar" element={<Cards />} />
           <Route path="/promokodlar" element={<Promos />} />

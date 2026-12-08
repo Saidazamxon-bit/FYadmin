@@ -26,7 +26,15 @@ export default function CommandPalette({ open, onClose, onShortcuts }) {
     const nq = norm(t);
     const out = [];
     if (t) {
-      if (/^\d{3,}$/.test(t)) out.push({ id: 'chat', icon: 'chat', label: `Chat ochish: ID ${t}`, hint: 'Chat', run: () => navigate(`/chat/${t}`) });
+      if (/^\d{3,}$/.test(t)) {
+        out.push({ id: 'profile', icon: 'users', label: `Profilni ochish: ID ${t}`, hint: 'Foydalanuvchi', run: () => navigate(`/foydalanuvchilar/${t}`) });
+        out.push({ id: 'chat', icon: 'chat', label: `Chat ochish: ID ${t}`, hint: 'Chat', run: () => navigate(`/chat/${t}`) });
+      }
+      if (/^@?[a-z0-9_]{3,}$/i.test(t) && !/^\d+$/.test(t)) {
+        const b = t.replace(/^@/, '');
+        if (/bot$/i.test(b)) out.push({ id: 'botopen', icon: 'bot', label: `Botni ochish: @${b}`, hint: 'Bot', run: () => navigate(`/botlar/${encodeURIComponent(b)}`) });
+        out.push({ id: 'bot', icon: 'bot', label: `Bot qidirish: “${b}”`, hint: 'Botlar', run: () => navigate(`/botlar?q=${encodeURIComponent(b)}`) });
+      }
       out.push({ id: 'user', icon: 'users', label: `Foydalanuvchi qidirish: “${t}”`, hint: 'Foydalanuvchilar', run: () => navigate(`/foydalanuvchilar?q=${encodeURIComponent(t)}`) });
     }
     const pages = NAV_FLAT.filter((i) => !nq || norm(`${i.label} ${i.keys || ''} ${i.group}`).includes(nq))
@@ -37,7 +45,7 @@ export default function CommandPalette({ open, onClose, onShortcuts }) {
       { id: 'keys', icon: 'keyboard', label: 'Klaviatura yorliqlari', hint: 'Yordam', run: onShortcuts },
       { id: 'logout', icon: 'logout', label: 'Chiqish', hint: 'Amal', run: logout },
     ].filter((a) => !nq || norm(a.label).includes(nq));
-    return /^\d+$/.test(t) ? [...out, ...pages, ...actions] : [...pages, ...out, ...actions];
+    return /^\d+$/.test(t) || /^@/.test(t) || /bot$/i.test(t) ? [...out, ...pages, ...actions] : [...pages, ...out, ...actions];
   }, [q, navigate, toggle, logout, onShortcuts]);
 
   useEffect(() => { setIdx(0); }, [q]);

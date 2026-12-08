@@ -84,3 +84,16 @@ src/components/       Layout, Guards, ui.jsx (Button, Card, Modal, Toast, Confir
 src/pages/            har bir bo'lim uchun bitta fayl
 src/styles.css        yagona stil fayli (qorong'i/yorug' mavzu)
 ```
+
+## To‘liq boshqaruv (v3)
+
+| Sahifa | Yo‘l | Imkoniyatlar |
+|---|---|---|
+| Statistika | `/statistika` | Daromad, yangi botlar/foydalanuvchilar grafiklari, top ro‘yxatlar |
+| Foydalanuvchi | `/foydalanuvchilar/:id` | Balans (qo‘shish/ayirish/o‘rnatish), tarif berish, blok, tahrir, xabar, parol tiklash, o‘chirish; botlar, to‘lovlar, referallar, promokodlar, balans tarixi |
+| Botlar | `/botlar`, `/botlar/:bot` | Muddat uzaytirish/o‘rnatish, narx, to‘xtatish/ishga tushirish, webhook tiklash, egasini o‘zgartirish, bot paneli, o‘chirish; Telegram diagnostikasi |
+| To‘lovlar | `/tolovlar` | Humo/Stars/chek, kunlik daromad, qo‘lda tasdiqlash/rad etish |
+| Tizim holati | `/tizim` | Server, baza, cron, Telegram tekshiruvlari; xato jurnallari |
+| Admin jurnali | `/jurnal` | Panel orqali qilingan barcha amallar |
+
+Backend: `backend/includes/admin_x.php` va `backend/api/admin/x_*.php` (maker-bot-VERCEL-frontend reposida) hostingga yuklanishi kerak.

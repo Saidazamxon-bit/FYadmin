@@ -461,7 +461,7 @@ export function DataTable({
             </thead>
             <tbody>
               {slice.map((r, i) => (
-                <tr key={typeof rowKey === 'function' ? rowKey(r) : (r[rowKey] ?? i)} className={onRowClick ? 'tr-click' : ''} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+                <tr key={typeof rowKey === 'function' ? rowKey(r, i) : (r[rowKey] ?? i)} className={onRowClick ? 'tr-click' : ''} onClick={onRowClick ? () => onRowClick(r) : undefined}>
                   {columns.map((c) => (
                     <td key={c.key} className={`${c.className || ''} ${c.align === 'right' ? 'ta-r' : ''}`}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>
                   ))}

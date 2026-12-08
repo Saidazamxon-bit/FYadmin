@@ -180,7 +180,7 @@ export default function ChatThread() {
           <div className="strong clamp">{user?.login || '…'}</div>
           <div className="muted small row gap-xs"><IdTag id={uid} />{typing && <span className="typing">yozmoqda<span className="dots" /></span>}</div>
         </div>
-        <Link className="btn btn-ghost btn-sm" to={`/foydalanuvchilar?q=${encodeURIComponent(uid)}`}><Icon name="users" size={15} /><span className="hide-sm">Profil</span></Link>
+        <Link className="btn btn-ghost btn-sm" to={`/foydalanuvchilar/${encodeURIComponent(uid)}`}><Icon name="users" size={15} /><span className="hide-sm">Profil</span></Link>
       </div>
 
       <div className="thread-body" ref={bodyRef} onScroll={onScroll}>
