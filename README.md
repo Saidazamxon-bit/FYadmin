@@ -61,13 +61,25 @@ Login/parol formasi yo'q (backendda login+parol bilan admin bo'lib kirish atayla
 | `/chat`, `/chat/:uid` | Foydalanuvchi chatlari (3 soniyada yangilanadi) | `admin/chat_*` |
 | `/ai` | AI provayderlar, kalitlar, narxlash | `admin/ai` |
 | `/rozilik` | Rozilik qaydlari, CSV eksport | `admin/consents` |
+| `/sozlamalar` | Panel sozlamalari: mavzu, tezkor javoblar, bildirishnomalar (faqat brauzerda) | — |
+
+## Qulayliklar
+
+- **Ctrl+K** (yoki `/`) — buyruqlar oynasi: sahifaga o'tish, foydalanuvchi/ID qidirish, chat ochish.
+- `[` — yon menyuni yig'ish, `T` — mavzu, `?` — yorliqlar ro'yxati.
+- Jadvallarda saralash, qidiruv, sahifalash va **CSV eksport** (`DataTable`).
+- Menyuda kutilayotgan so'rovlar va o'qilmagan chat xabarlari soni (30 soniyada yangilanadi), tab sarlavhasida ham.
+- Chat: Enter — yuborish, Shift+Enter — yangi qator, rasmni Ctrl+V yoki sudrab tashlash, tezkor javoblar.
+- Tarif formalarida saqlanmagan o'zgarishlar belgilanadi va sahifani yopishda ogohlantiriladi.
+- Yangilanishlar tab yashirin bo'lganda to'xtaydi (server yuklamasi kamayadi).
 
 ## Tuzilma
 
 ```
 api/index.js          Vercel proksi funksiyasi
 src/lib/api.js        fetch wrapper (cookie + CSRF), proxyUrl
-src/context/          AuthContext (faqat admin), ThemeContext
+src/context/          AuthContext (faqat admin), ThemeContext, BadgesContext (menyu raqamlari)
+src/lib/nav.js        menyu tuzilmasi (sidebar va Ctrl+K uchun yagona manba)
 src/components/       Layout, Guards, ui.jsx (Button, Card, Modal, Toast, Confirm...)
 src/pages/            har bir bo'lim uchun bitta fayl
 src/styles.css        yagona stil fayli (qorong'i/yorug' mavzu)

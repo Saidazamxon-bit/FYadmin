@@ -1,8 +1,37 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
-import { errMsg, formatMoney } from '../lib/format';
-import { AsyncView, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Tabs, Textarea, useToast } from '../components/ui';
+import { useAsync, useInterval } from '../lib/hooks';
+import { errMsg, formatMoney, norm } from '../lib/format';
+import { useBadges } from '../context/BadgesContext';
+import Icon from '../components/Icon';
+import {
+  AsyncView, Badge, Button, Card, DataTable, EmptyState, Field, IdTag, Input, Modal, PageHeader, RefreshButton, SearchInput, Tabs, Textarea,
+  UpdatedAt, useToast,
+} from '../components/ui';
+
+const STATUS_FILTERS = [
+  ['pending', 'Kutilmoqda'],
+  ['approved', 'Qabul qilingan'],
+  ['paid', 'To‘langan'],
+  ['delivered', 'Yetkazilgan'],
+  ['rejected', 'Rad etilgan'],
+  ['all', 'Hammasi'],
+];
+
+const REPLY_TEMPLATES = {
+  approve: [
+    'So‘rovingiz qabul qilindi. Bot narxini to‘laganingizdan so‘ng ishni boshlaymiz.',
+    'Assalomu alaykum! Talablaringizni ko‘rib chiqdik, bot tayyorlashga tayyormiz.',
+  ],
+  reject: [
+    'Afsuski, bu turdagi botni hozircha tayyorlay olmaymiz.',
+    'So‘rovda ma’lumot yetarli emas. Iltimos, batafsilroq yozib qayta yuboring.',
+  ],
+  deliver: [
+    'Botingiz tayyor va hisobingizga qo‘shildi. Rahmat!',
+  ],
+};
 
 const STATUS = {
   pending: ['Kutilmoqda', 'warning'],
@@ -15,55 +44,84 @@ const STATUS = {
 
 export default function Requests() {
   const state = useAsync(() => api.get('/admin/sorovlar.php'), []);
+  const badges = useBadges();
   const [tab, setTab] = useState('requests');
+  const [status, setStatus] = useState('pending');
+  const [q, setQ] = useState('');
   const [acting, setActing] = useState(null);
+
+  useInterval(state.reload, 60000);
+
+  const requests = state.data?.requests || [];
+  const counts = useMemo(() => {
+    const c = { all: requests.length };
+    for (const r of requests) c[r.status] = (c[r.status] || 0) + 1;
+    return c;
+  }, [requests]);
+  const visible = useMemo(() => {
+    const nq = norm(q.trim());
+    return requests.filter((r) => (status === 'all' || r.status === status)
+      && (!nq || norm(`${r.nomi} ${r.tavsif} ${r.user_id} ${r.login}`).includes(nq)));
+  }, [requests, status, q]);
 
   return (
     <>
-      <PageHeader title="So‘rovlar" subtitle="Maxsus bot so‘rovlari va egalikni o‘tkazish" />
+      <PageHeader
+        title="So‘rovlar"
+        subtitle="Maxsus bot so‘rovlari va egalikni o‘tkazish"
+        actions={<><UpdatedAt ts={state.updatedAt} /><RefreshButton state={state} /></>}
+      />
       <AsyncView state={state}>
-        {({ requests = [], transfers = [] }) => (
+        {({ transfers = [] }) => (
           <div className="stack">
             <Tabs
               value={tab}
               onChange={setTab}
               items={[
-                ['requests', 'Bot so‘rovlari', requests.filter((r) => r.status === 'pending').length || null],
-                ['transfers', 'Egalik o‘tkazish', transfers.length || null],
+                ['requests', 'Bot so‘rovlari', counts.pending || null],
+                ['transfers', 'Egalik o‘tkazish', transfers.length || null, 'muted'],
               ]}
             />
             {tab === 'requests' ? (
-              requests.length === 0 ? (
-                <Card><EmptyState title="Hozircha so‘rovlar yo‘q" /></Card>
-              ) : (
-                <div className="stack">
-                  {requests.map((r) => <RequestCard key={r.id} r={r} onAct={(mode) => setActing({ id: r.id, mode })} />)}
+              <>
+                <div className="toolbar">
+                  <Tabs value={status} onChange={setStatus} items={STATUS_FILTERS.map(([k, l]) => [k, l, counts[k] || null, k === 'pending' ? undefined : 'muted'])} />
+                  <SearchInput value={q} onChange={setQ} placeholder="Nomi, tavsif yoki foydalanuvchi…" className="grow" />
                 </div>
-              )
-            ) : transfers.length === 0 ? (
-              <Card><EmptyState title="Hozircha o‘tkazishlar yo‘q" /></Card>
+                {visible.length === 0 ? (
+                  <Card>
+                    <EmptyState
+                      icon={status === 'pending' ? 'check' : 'inbox'}
+                      title={status === 'pending' && !q ? 'Kutilayotgan so‘rov yo‘q' : 'So‘rov topilmadi'}
+                      body={status === 'pending' && !q ? 'Hammasi ko‘rib chiqilgan.' : undefined}
+                    />
+                  </Card>
+                ) : (
+                  <div className="stack">
+                    {visible.map((r) => <RequestCard key={r.id} r={r} onAct={(mode) => setActing({ id: r.id, mode, r })} />)}
+                  </div>
+                )}
+              </>
             ) : (
               <Card padded={false}>
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead><tr><th>Bot</th><th>Kimdan</th><th>Kimga</th><th>Holat</th><th>Sana</th></tr></thead>
-                    <tbody>
-                      {transfers.map((t) => (
-                        <tr key={t.id}>
-                          <td className="strong">@{t.bot_user}</td>
-                          <td className="mono">{t.user_id}</td>
-                          <td className="mono">{t.yangi_egasi_id}</td>
-                          <td><Badge>{t.status}</Badge></td>
-                          <td className="muted">{t.sana}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  rows={transfers}
+                  csvName="egalik-otkazish"
+                  search={(t) => `${t.bot_user} ${t.user_id} ${t.yangi_egasi_id} ${t.status}`}
+                  searchPlaceholder="Bot yoki ID bo‘yicha…"
+                  empty={<EmptyState title="Hozircha o‘tkazishlar yo‘q" />}
+                  columns={[
+                    { key: 'bot_user', label: 'Bot', render: (t) => <span className="strong">@{t.bot_user}</span> },
+                    { key: 'user_id', label: 'Kimdan', render: (t) => <IdTag id={t.user_id} /> },
+                    { key: 'yangi_egasi_id', label: 'Kimga', render: (t) => <IdTag id={t.yangi_egasi_id} /> },
+                    { key: 'status', label: 'Holat', render: (t) => <Badge tone={STATUS[t.status]?.[1] || 'neutral'}>{STATUS[t.status]?.[0] || t.status}</Badge> },
+                    { key: 'sana', label: 'Sana', render: (t) => <span className="muted nowrap">{t.sana}</span> },
+                  ]}
+                />
               </Card>
             )}
 
-            <ActionModal acting={acting} onClose={() => setActing(null)} onDone={() => { setActing(null); state.reload(); }} />
+            <ActionModal acting={acting} onClose={() => setActing(null)} onDone={() => { setActing(null); state.reload(); badges.refresh(); }} />
           </div>
         )}
       </AsyncView>
@@ -80,19 +138,22 @@ function RequestCard({ r, onAct }) {
         <Badge tone={tone}>{label}</Badge>
       </div>
       {r.tavsif && <p className="item-text">{r.tavsif}</p>}
-      <div className="muted small">
-        Foydalanuvchi: <span className="mono">{r.user_id}</span>{r.login ? ` (${r.login})` : ''} · {r.sana}
-        {r.pul_miqdori ? ` · ${formatMoney(r.pul_miqdori)}` : ''}
+      <div className="muted small row wrap gap-xs">
+        <span>Foydalanuvchi:</span> <IdTag id={r.user_id} />{r.login ? <span>({r.login})</span> : null}
+        <span>· {r.sana}</span>
+        {r.pul_miqdori ? <span>· <b>{formatMoney(r.pul_miqdori)}</b></span> : null}
       </div>
-      {r.status === 'pending' && (
-        <div className="row gap-sm mt">
-          <Button size="sm" icon="check" onClick={() => onAct('approve')}>Qabul qilish</Button>
-          <Button size="sm" variant="danger-soft" icon="x" onClick={() => onAct('reject')}>Rad etish</Button>
-        </div>
-      )}
-      {r.status === 'paid' && (
-        <div className="mt"><Button size="sm" icon="check" onClick={() => onAct('deliver')}>Yetkazildi deb belgilash</Button></div>
-      )}
+      {r.admin_javob && <div className="note small"><b>Javob:</b> {r.admin_javob}</div>}
+      <div className="row gap-sm mt wrap">
+        {r.status === 'pending' && (
+          <>
+            <Button size="sm" icon="check" onClick={() => onAct('approve')}>Qabul qilish</Button>
+            <Button size="sm" variant="danger-soft" icon="x" onClick={() => onAct('reject')}>Rad etish</Button>
+          </>
+        )}
+        {r.status === 'paid' && <Button size="sm" icon="check" onClick={() => onAct('deliver')}>Yetkazildi deb belgilash</Button>}
+        <Link className="btn btn-ghost btn-sm" to={`/chat/${r.user_id}`}><Icon name="chat" size={15} />Chat</Link>
+      </div>
     </Card>
   );
 }
@@ -139,6 +200,7 @@ function ActionModal({ acting, onClose, onDone }) {
       }
     >
       <form id="request-action-form" className="stack" onSubmit={submit}>
+        {acting?.r && <div className="note small"><b>{acting.r.nomi}</b>{acting.r.tavsif ? ` — ${acting.r.tavsif.slice(0, 160)}${acting.r.tavsif.length > 160 ? '…' : ''}` : ''}</div>}
         {mode === 'approve' && (
           <Field label="Bot narxi (so‘m)">
             <Input value={pul} onChange={(e) => setPul(e.target.value)} inputMode="numeric" required />
@@ -147,6 +209,13 @@ function ActionModal({ acting, onClose, onDone }) {
         <Field label={mode === 'reject' ? 'Rad etish sababi (ixtiyoriy)' : 'Foydalanuvchiga xabar'}>
           <Textarea value={javob} onChange={(e) => setJavob(e.target.value)} rows={3} required={mode === 'approve'} />
         </Field>
+        {(REPLY_TEMPLATES[mode] || []).length > 0 && (
+          <div className="chips">
+            {REPLY_TEMPLATES[mode].map((t) => (
+              <button key={t} type="button" className="chip chip-btn" onClick={() => setJavob(t)} title={t}>{t.length > 48 ? `${t.slice(0, 48)}…` : t}</button>
+            ))}
+          </div>
+        )}
       </form>
     </Modal>
   );

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 import { useAsync } from '../lib/hooks';
 import { errMsg } from '../lib/format';
-import { AsyncView, Button, Card, EmptyState, IconButton, Input, PageHeader, Select, useConfirm, useToast } from '../components/ui';
+import { AsyncView, Button, Card, EmptyState, Input, PageHeader, SearchInput, Select, useConfirm, useToast } from '../components/ui';
+import { norm } from '../lib/format';
 
 export default function Types() {
   const toast = useToast();
@@ -10,6 +11,7 @@ export default function Types() {
   const state = useAsync(() => api.get('/admin/turlar.php'), []);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bq, setBq] = useState('');
 
   async function create(e) {
     e.preventDefault();
@@ -52,18 +54,19 @@ export default function Types() {
                 {categories.map((c) => (
                   <span key={c.id} className="chip">
                     {c.nomi}
+                    <span className="chip-count">{bots.filter((b) => b.tur === c.nomi).length}</span>
                     <button type="button" className="chip-x" onClick={() => remove(c)} aria-label={`${c.nomi} turini o‘chirish`}>×</button>
                   </span>
                 ))}
               </div>
             </Card>
 
-            <Card title="Botlar va ularning turi" padded={false}>
-              {bots.length === 0 ? (
+            <Card title="Botlar va ularning turi" padded={false} actions={bots.length > 6 ? <SearchInput value={bq} onChange={setBq} placeholder="Bot qidirish…" /> : null}>
+              {bots.filter((b) => !bq.trim() || norm(b.nomi).includes(norm(bq.trim()))).length === 0 ? (
                 <EmptyState icon="shapes" title="Botlar topilmadi" />
               ) : (
                 <ul className="list">
-                  {bots.map((b) => (
+                  {bots.filter((b) => !bq.trim() || norm(b.nomi).includes(norm(bq.trim()))).map((b) => (
                     <li key={b.kod} className="list-row">
                       <span className="grow strong">{b.nomi}</span>
                       <Select className="w-select" value={b.tur} onChange={(e) => assign(b, e.target.value)} aria-label={`${b.nomi} turi`}>

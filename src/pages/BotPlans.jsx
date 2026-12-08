@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useUnsavedWarning } from '../lib/hooks';
 import { errMsg, formatNumber } from '../lib/format';
 import { AsyncView, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Switch, Textarea, useToast } from '../components/ui';
 
@@ -22,8 +22,11 @@ export default function BotPlans() {
           const turlar = [...new Set(tariflar.map((t) => t.botTuri))];
           return (
             <div className="stack-lg">
+              <div className="chips sticky-chips">
+                {turlar.map((tur) => <a key={tur} href={`#tur-${tur}`} className="chip chip-btn">{TURLAR[tur] || tur} · {tariflar.filter((t) => t.botTuri === tur).length}</a>)}
+              </div>
               {turlar.map((tur) => (
-                <section key={tur} className="stack">
+                <section key={tur} id={`tur-${tur}`} className="stack anchor">
                   <h2 className="section-title">{TURLAR[tur] || tur}</h2>
                   <div className="grid-2">
                     {tariflar.filter((t) => t.botTuri === tur).map((t) => <PlanRow key={t.id} plan={t} onSaved={state.reload} />)}
@@ -40,7 +43,12 @@ export default function BotPlans() {
 
 function PlanRow({ plan, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ ...plan, features: JSON.stringify(plan.features || {}, null, 2) });
+  const initial = useMemo(() => ({ ...plan, features: JSON.stringify(plan.features || {}, null, 2) }), [plan]);
+  const [f, setF] = useState(initial);
+  useEffect(() => { setF(initial); }, [initial]);
+  const dirty = !sameForm(f, initial);
+  useUnsavedWarning(dirty);
+  const jsonErr = useMemo(() => { try { JSON.parse(f.features || '{}'); return ''; } catch (e) { return e.message; } }, [f.features]);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -67,7 +75,8 @@ function PlanRow({ plan, onSaved }) {
   return (
     <Card
       title={plan.nomi}
-      actions={<><Badge tone={f.faol ? 'success' : 'neutral'}>{f.faol ? 'Faol' : 'Nofaol'}</Badge><span className="muted small">{formatNumber(plan.narx)} so‘m/oy</span></>}
+      className={dirty ? 'is-dirty' : ''}
+      actions={<>{dirty && <Badge tone="warning">Saqlanmagan</Badge>}<Badge tone={f.faol ? 'success' : 'neutral'}>{f.faol ? 'Faol' : 'Nofaol'}</Badge><span className="muted small">{formatNumber(plan.narx)} so‘m/oy</span></>}
     >
       <form className="stack" onSubmit={save}>
         <div className="form-grid">
@@ -84,14 +93,23 @@ function PlanRow({ plan, onSaved }) {
           </Field>
           <Field label="Muddat (kun)"><Input type="number" min="1" value={f.muddatKun} onChange={set('muddatKun')} /></Field>
         </div>
-        <Field label="Features (JSON, masalan majburiy obuna)">
+        <Field label="Features (JSON, masalan majburiy obuna)" hint={jsonErr ? <span className="text-danger">JSON xato: {jsonErr}</span> : 'JSON to‘g‘ri'}>
           <Textarea className="mono" rows={3} value={f.features} onChange={set('features')} spellCheck={false} />
         </Field>
         <div className="row-between">
           <Switch checked={!!f.faol} onChange={(v) => setF((x) => ({ ...x, faol: v }))} label="Faol (foydalanuvchilarga ko‘rinadi)" />
-          <Button type="submit" loading={busy}>Saqlash</Button>
+          <span className="row gap-sm">
+            {dirty && <Button variant="ghost" onClick={() => setF(initial)}>Bekor qilish</Button>}
+            <Button type="submit" loading={busy} disabled={!dirty || !!jsonErr}>Saqlash</Button>
+          </span>
         </div>
       </form>
     </Card>
   );
+}
+
+/** Formani server qiymati bilan solishtirish ("5000" va 5000 bir xil deb hisoblanadi) */
+function sameForm(a, b) {
+  const n = (v) => (typeof v === 'boolean' || v === null || v === undefined ? v : typeof v === 'object' ? JSON.stringify(v) : String(v).trim());
+  return Object.keys(b).every((k) => n(a[k]) === n(b[k]));
 }

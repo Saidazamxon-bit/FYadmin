@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { api, downloadUrl } from '../lib/api';
 import { useAsync } from '../lib/hooks';
 import { errMsg, formatDate } from '../lib/format';
-import { AsyncView, Button, Card, EmptyState, Modal, PageHeader, SearchInput, StatCard, StatGrid, useToast } from '../components/ui';
+import { AsyncView, Button, Card, EmptyState, IdTag, Modal, PageHeader, Progress, SearchInput, StatCard, StatGrid, useToast } from '../components/ui';
+import Icon from '../components/Icon';
 
 const CHANNEL = { web: 'Sayt', webapp: 'Telegram Mini App', telegram_bot: 'Telegram bot' };
 
@@ -26,14 +27,15 @@ export default function Consents() {
       <PageHeader
         title="Rozilik qaydlari"
         subtitle="Foydalanish shartlariga rozilik tarixi"
-        actions={<a className="btn btn-secondary" href={csv}>CSV yuklab olish</a>}
+        actions={<a className="btn btn-secondary btn-md" href={csv}><Icon name="download" size={17} />CSV yuklab olish</a>}
       />
       <AsyncView state={state}>
         {(data) => (
           <div className="stack-lg">
             <StatGrid>
               <StatCard label="Foydalanuvchilar" value={data.stats.users} />
-              <StatCard label="Rozilik berganlar" value={data.stats.accepted_current} tone="success" />
+              <StatCard label="Rozilik berganlar" value={data.stats.accepted_current} tone="success"
+                hint={data.stats.users ? <Progress value={data.stats.accepted_current} max={data.stats.users} tone="success" /> : undefined} />
               <StatCard label="Kutilmoqda" value={data.stats.pending} tone="warn" />
             </StatGrid>
 
@@ -62,7 +64,7 @@ export default function Consents() {
                       {data.items.map((r) => (
                         <tr key={r.id}>
                           <td className="nowrap">{formatDate(r.accepted_at)}</td>
-                          <td><div className="strong">{r.ism || '—'}</div><div className="muted small mono">{r.user_id}</div></td>
+                          <td><div className="strong">{r.ism || '—'}</div><div className="muted small"><IdTag id={r.user_id} /></div></td>
                           <td>{r.contact || '—'}</td>
                           <td>{CHANNEL[r.channel] || r.channel}</td>
                           <td className="mono">{r.ip || '—'}</td>

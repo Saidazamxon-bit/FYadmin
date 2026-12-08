@@ -1,81 +1,154 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
-import { formatMoney, formatNumber } from '../lib/format';
-import { AsyncView, Badge, Card, EmptyState, PageHeader, StatCard, StatGrid, Tabs, Alert, Button } from '../components/ui';
+import { useAsync, useInterval } from '../lib/hooks';
+import { formatCompact, formatMoney, formatNumber } from '../lib/format';
+import { useBadges } from '../context/BadgesContext';
+import Icon from '../components/Icon';
+import { AsyncView, Badge, Card, EmptyState, IdTag, PageHeader, RefreshButton, StatCard, StatGrid, Tabs, Alert, UpdatedAt } from '../components/ui';
 
 const BOARDS = [
-  ['balance', 'Balans bo‘yicha'],
-  ['referral', 'Referal bo‘yicha'],
-  ['bots', 'Botlar bo‘yicha'],
+  ['balance', 'Balans'],
+  ['referral', 'Referal'],
+  ['bots', 'Botlar'],
 ];
+
+const QUICK = [
+  { to: '/platforma', icon: 'megaphone', label: 'E’lon yuborish', hint: 'Barcha foydalanuvchilarga' },
+  { to: '/promokodlar', icon: 'ticket', label: 'Promokod yaratish', hint: 'Mukofotli kod' },
+  { to: '/shablonlar', icon: 'refresh', label: 'Shablonlarni tarqatish', hint: 'Botlarni yangilash' },
+  { to: '/kartalar', icon: 'card', label: 'Karta to‘lovlari', hint: 'Qo‘lda tekshiruv' },
+  { to: '/ai', icon: 'sparkles', label: 'AI provayderlar', hint: 'Kalitlar va model' },
+  { to: '/rozilik', icon: 'file', label: 'Rozilik qaydlari', hint: 'CSV eksport' },
+];
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return 'Xayrli tun';
+  if (h < 11) return 'Xayrli tong';
+  if (h < 18) return 'Xayrli kun';
+  return 'Xayrli kech';
+}
 
 export default function Dashboard() {
   const state = useAsync(() => api.get('/admin/dashboard.php'), []);
+  const platform = useAsync(() => api.get('/admin/platform.php').catch(() => null), []);
+  const { unread } = useBadges();
   const [tab, setTab] = useState('balance');
+
+  useInterval(() => { state.reload(); platform.reload(); }, 60000);
+
+  const p = platform.data;
 
   return (
     <>
       <PageHeader
-        title="Boshqaruv paneli"
-        subtitle="Platformaning umumiy ko‘rsatkichlari"
-        actions={<Button variant="secondary" icon="refresh" onClick={state.reload} loading={state.loading && !!state.data}>Yangilash</Button>}
+        title={`${greeting()}!`}
+        subtitle="Platformaning bugungi holati bir qarashda"
+        actions={<><UpdatedAt ts={state.updatedAt} /><RefreshButton state={{ ...state, reload: () => { state.reload(); platform.reload(); } }} /></>}
       />
       <AsyncView state={state}>
         {({ stats = {}, recentUsers, auditLog, leaderboards }) => {
           const users = Array.isArray(recentUsers) ? recentUsers : [];
           const logs = Array.isArray(auditLog) ? auditLog : [];
           const board = Array.isArray(leaderboards?.[tab]) ? leaderboards[tab] : [];
+          const pendingN = Number(stats.pendingRequests) || 0;
+          const tasks = [
+            pendingN > 0 && { to: '/sorovlar', tone: 'warning', icon: 'inbox', text: `${pendingN} ta so‘rov javob kutmoqda` },
+            unread > 0 && { to: '/chat', tone: 'info', icon: 'chat', text: `Chatda ${unread} ta o‘qilmagan xabar` },
+            Number(p?.errors24h) > 0 && { to: '/platforma', tone: 'danger', icon: 'alert', text: `So‘nggi 24 soatda ${p.errors24h} ta xato` },
+            Number(p?.queuePending) > 0 && { to: '/platforma', tone: 'neutral', icon: 'clock', text: `Navbatda ${p.queuePending} ta xabar` },
+          ].filter(Boolean);
+
           return (
             <div className="stack-lg">
-              {Number(stats.pendingRequests) > 0 && (
-                <Alert tone="info">
-                  <b>{stats.pendingRequests} ta</b> so‘rov javob kutmoqda. <Link className="link" to="/sorovlar">Ko‘rish →</Link>
-                </Alert>
+              {tasks.length > 0 ? (
+                <div className="task-strip">
+                  {tasks.map((t) => (
+                    <Link key={t.text} to={t.to} className={`task task-${t.tone}`}>
+                      <Icon name={t.icon} size={16} />
+                      <span>{t.text}</span>
+                      <Icon name="right" size={14} />
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <Alert tone="success">Hamma ishlar joyida — kutilayotgan so‘rov va o‘qilmagan xabar yo‘q.</Alert>
               )}
 
               <StatGrid>
-                <StatCard label="Foydalanuvchilar" value={formatNumber(stats.totalUsers)} />
-                <StatCard label="Faol botlar" value={formatNumber(stats.activeBots)} />
-                <StatCard label="Bugun kirganlar" value={formatNumber(stats.todayUsers)} tone="info" />
-                <StatCard label="Umumiy balans" value={formatMoney(stats.totalBalance)} tone="warn" />
+                <StatCard icon="users" label="Foydalanuvchilar" value={formatNumber(stats.totalUsers)} to="/foydalanuvchilar"
+                  hint={Number(stats.todayUsers) > 0 ? `Bugun +${formatNumber(stats.todayUsers)}` : undefined} />
+                <StatCard icon="bot" label="Faol botlar" value={formatNumber(stats.activeBots)} tone="info" />
+                <StatCard icon="wallet" label="Umumiy balans" value={formatCompact(stats.totalBalance)} title={formatMoney(stats.totalBalance)} tone="warn" hint="so‘m, foydalanuvchilar hisobida" />
+                {p ? (
+                  <StatCard icon="trend" label="Daromad (30 kun)" value={formatCompact(p.revenue30d)} title={formatMoney(p.revenue30d)} tone="success" hint="so‘m" to="/platforma" />
+                ) : (
+                  <StatCard icon="inbox" label="Kutilayotgan so‘rovlar" value={formatNumber(pendingN)} tone={pendingN ? 'warn' : undefined} to="/sorovlar" />
+                )}
               </StatGrid>
 
+              {p && (
+                <div className="mini-stats">
+                  <MiniStat label="Pullik tarif" value={formatNumber(p.paidPlans)} />
+                  <MiniStat label="Bloklanganlar" value={formatNumber(p.blocked)} />
+                  <MiniStat label="Botlar (jami)" value={formatNumber(p.bots)} />
+                  <MiniStat label="Humo (30 kun)" value={formatMoney(p.humoPaid30d)} />
+                  <MiniStat label="Navbat" value={formatNumber(p.queuePending)} />
+                  <MiniStat label="Xatolar (24 soat)" value={formatNumber(p.errors24h)} danger={Number(p.errors24h) > 0} />
+                </div>
+              )}
+
+              <section className="stack">
+                <h2 className="section-title">Tezkor amallar</h2>
+                <div className="quick-grid">
+                  {QUICK.map((q) => (
+                    <Link key={q.to} to={q.to} className="quick">
+                      <span className="quick-icon"><Icon name={q.icon} size={19} /></span>
+                      <span className="grow">
+                        <span className="strong block">{q.label}</span>
+                        <span className="muted small">{q.hint}</span>
+                      </span>
+                      <Icon name="chevronRight" size={16} className="muted" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+
               <div className="grid-2">
-                <Card title="Foydalanuvchilar reytingi" padded={false}>
-                  <div className="card-pad-x"><Tabs value={tab} onChange={setTab} items={BOARDS} /></div>
+                <Card title="Foydalanuvchilar reytingi" padded={false} actions={<Tabs value={tab} onChange={setTab} items={BOARDS} />}>
                   {board.length === 0 ? (
                     <EmptyState icon="trophy" title="Ma’lumot yo‘q" />
                   ) : (
                     <ul className="list">
                       {board.map((e) => (
                         <li key={`${tab}-${e.user_id}`} className="list-row">
-                          <span className="rank">#{e.rank}</span>
+                          <span className={`rank rank-${e.rank}`}>{e.rank <= 3 ? ['🥇', '🥈', '🥉'][e.rank - 1] : `#${e.rank}`}</span>
                           <div className="grow">
                             <div className="strong">{e.ism || '—'}</div>
-                            <div className="muted small">ID: {e.user_id}</div>
+                            <div className="muted small"><IdTag id={e.user_id} /></div>
                           </div>
-                          <span className="strong">{tab === 'balance' ? formatMoney(e.value) : `${e.value} ta`}</span>
+                          <span className="strong nowrap">{tab === 'balance' ? formatMoney(e.value) : `${formatNumber(e.value)} ta`}</span>
+                          <Link className="btn btn-ghost btn-icon" to={`/chat/${e.user_id}`} aria-label="Chat"><Icon name="chat" size={16} /></Link>
                         </li>
                       ))}
                     </ul>
                   )}
                 </Card>
 
-                <Card title="Oxirgi foydalanuvchilar" padded={false}>
+                <Card title="Oxirgi foydalanuvchilar" padded={false} actions={<Link className="link small" to="/foydalanuvchilar">Hammasi →</Link>}>
                   {users.length === 0 ? (
                     <EmptyState icon="users" title="Ma’lumot yo‘q" />
                   ) : (
                     <div className="table-wrap">
                       <table className="table">
-                        <thead><tr><th>ID</th><th>Login</th><th>Balans</th><th>Tarif</th></tr></thead>
+                        <thead><tr><th>ID</th><th>Login</th><th className="ta-r">Balans</th><th>Tarif</th></tr></thead>
                         <tbody>
                           {users.map((u) => (
                             <tr key={u.user_id}>
-                              <td className="mono">{u.user_id}</td>
-                              <td>{u.login}</td>
-                              <td>{formatMoney(u.pul)}</td>
+                              <td><IdTag id={u.user_id} /></td>
+                              <td><Link className="link-plain" to={`/foydalanuvchilar?q=${encodeURIComponent(u.user_id)}`}>{u.login}</Link></td>
+                              <td className="ta-r nowrap">{formatMoney(u.pul)}</td>
                               <td><Badge tone={u.tarif && u.tarif !== 'oddiy' ? 'accent' : 'neutral'}>{u.tarif || 'oddiy'}</Badge></td>
                             </tr>
                           ))}
@@ -106,5 +179,14 @@ export default function Dashboard() {
         }}
       </AsyncView>
     </>
+  );
+}
+
+function MiniStat({ label, value, danger }) {
+  return (
+    <div className={`mini-stat ${danger ? 'is-danger' : ''}`}>
+      <div className="muted small">{label}</div>
+      <div className="strong">{value}</div>
+    </div>
   );
 }

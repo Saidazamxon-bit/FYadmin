@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
-import { useAsync } from '../lib/hooks';
-import { errMsg } from '../lib/format';
-import { AsyncView, Button, Card, Field, Input, PageHeader, Switch, useToast } from '../components/ui';
+import { useAsync, useUnsavedWarning } from '../lib/hooks';
+import { errMsg, formatMoney } from '../lib/format';
+import { AsyncView, Badge, Button, Card, Field, Input, PageHeader, Switch, useToast } from '../components/ui';
 
 export default function Plans() {
   const state = useAsync(() => api.get('/admin/tariflar.php'), []);
@@ -30,7 +30,7 @@ const FLAGS = [
 
 function PlanForm({ plan, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState({
+  const initial = useMemo(() => ({
     narxi: plan.narxi,
     muddat_kun: plan.muddat_kun,
     chegirma: plan.chegirma,
@@ -42,7 +42,11 @@ function PlanForm({ plan, onSaved }) {
     chat_rasm: Number(plan.chat_rasm ?? 1) === 1,
     webapp_bepul: Number(plan.webapp_bepul ?? 0) === 1,
     tezlik_bonus: Number(plan.tezlik_bonus ?? 0) >= 1,
-  });
+  }), [plan]);
+  const [form, setForm] = useState(initial);
+  useEffect(() => { setForm(initial); }, [initial]);
+  const dirty = !sameForm(form, initial);
+  useUnsavedWarning(dirty);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -61,7 +65,7 @@ function PlanForm({ plan, onSaved }) {
   }
 
   return (
-    <Card title={`${plan.nomi} tarifi`}>
+    <Card title={`${plan.nomi} tarifi`} className={dirty ? 'is-dirty' : ''} actions={<>{dirty && <Badge tone="warning">Saqlanmagan</Badge>}<span className="muted small">{formatMoney(form.narxi)} / {form.muddat_kun} kun</span></>}>
       <form className="stack" onSubmit={submit}>
         <div className="form-grid">
           <Field label="Narxi (so‘m)"><Input value={form.narxi} onChange={set('narxi')} inputMode="numeric" /></Field>
@@ -76,8 +80,17 @@ function PlanForm({ plan, onSaved }) {
             <Switch key={k} checked={form[k]} onChange={(v) => setForm((f) => ({ ...f, [k]: v }))} label={label} />
           ))}
         </div>
-        <div><Button type="submit" loading={busy}>Saqlash</Button></div>
+        <div className="row gap-sm">
+          <Button type="submit" loading={busy} disabled={!dirty}>Saqlash</Button>
+          {dirty && <Button variant="ghost" onClick={() => setForm(initial)}>Bekor qilish</Button>}
+        </div>
       </form>
     </Card>
   );
+}
+
+/** Formani server qiymati bilan solishtirish ("5000" va 5000 bir xil deb hisoblanadi) */
+function sameForm(a, b) {
+  const n = (v) => (typeof v === 'boolean' || v === null || v === undefined ? v : typeof v === 'object' ? JSON.stringify(v) : String(v).trim());
+  return Object.keys(b).every((k) => n(a[k]) === n(b[k]));
 }

@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 import { useAsync } from '../lib/hooks';
 import { errMsg, formatMoney } from '../lib/format';
-import { Alert, AsyncView, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, useConfirm, useToast } from '../components/ui';
+import { Alert, AsyncView, Button, Card, DataTable, EmptyState, Field, IconButton, Input, PageHeader, useConfirm, useToast } from '../components/ui';
+import Icon from '../components/Icon';
+
+const tgLink = (u) => { const s = String(u || '').trim(); return s.startsWith('@') ? `https://t.me/${s.slice(1)}` : /^https?:\/\//.test(s) ? s : null; };
 
 export default function Channels() {
   const toast = useToast();
@@ -41,7 +44,7 @@ export default function Channels() {
             <div className="form-grid form-grid-3">
               <Field label="Kanal nomi"><Input value={form.nomi} onChange={set('nomi')} required /></Field>
               <Field label="@username yoki -100…"><Input value={form.username} onChange={set('username')} placeholder="@kanal" required /></Field>
-              <Field label="Mukofot (so‘m)"><Input value={form.mukofot} onChange={set('mukofot')} inputMode="numeric" required /></Field>
+              <Field label="Mukofot (so‘m)" hint={form.mukofot ? formatMoney(form.mukofot) : undefined}><Input value={form.mukofot} onChange={(e) => setForm((f) => ({ ...f, mukofot: e.target.value.replace(/[^\d]/g, '') }))} inputMode="numeric" required /></Field>
             </div>
             <Alert tone="info">Platforma boti kanalda administrator bo‘lishi kerak, aks holda a’zolik tekshirilmaydi.</Alert>
             <div><Button type="submit" icon="plus" loading={busy}>Qo‘shish</Button></div>
@@ -54,17 +57,24 @@ export default function Channels() {
               channels.length === 0 ? (
                 <EmptyState icon="megaphone" title="Hali kanal qo‘shilmagan" />
               ) : (
-                <ul className="list">
-                  {channels.map((k) => (
-                    <li key={k.id} className="list-row">
-                      <div className="grow">
-                        <div className="strong">{k.nomi}</div>
-                        <div className="muted small">{k.username} · {formatMoney(k.mukofot)}</div>
-                      </div>
-                      <IconButton icon="trash" label="O‘chirish" onClick={() => remove(k)} />
-                    </li>
-                  ))}
-                </ul>
+                <DataTable
+                  rows={channels}
+                  search={(k) => `${k.nomi} ${k.username}`}
+                  searchPlaceholder="Kanal nomi yoki username…"
+                  csvName="kanallar"
+                  columns={[
+                    { key: 'nomi', label: 'Kanal', render: (k) => <span className="strong">{k.nomi}</span> },
+                    {
+                      key: 'username', label: 'Username',
+                      render: (k) => (tgLink(k.username)
+                        ? <a className="link-plain row gap-xs" href={tgLink(k.username)} target="_blank" rel="noreferrer noopener">{k.username}<Icon name="external" size={13} /></a>
+                        : <span className="mono">{k.username}</span>),
+                    },
+                    { key: 'mukofot', label: 'Mukofot', align: 'right', render: (k) => <span className="nowrap">{formatMoney(k.mukofot)}</span> },
+                    { key: 'sana', label: 'Qo‘shilgan', render: (k) => <span className="muted small nowrap">{k.sana || '—'}</span> },
+                    { key: '_a', label: '', sort: false, csv: false, className: 'ta-r', render: (k) => <IconButton icon="trash" label="O‘chirish" onClick={() => remove(k)} /> },
+                  ]}
+                />
               )
             }
           </AsyncView>

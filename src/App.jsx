@@ -4,6 +4,7 @@ import Layout from './components/Layout';
 import { FullScreenLoader, RequireAdmin, RequireGuest } from './components/Guards';
 import Login from './pages/Login';
 import Enter from './pages/Enter';
+import { BadgesProvider } from './context/BadgesContext';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Platform = lazy(() => import('./pages/Platform'));
@@ -20,6 +21,7 @@ const Chat = lazy(() => import('./pages/Chat'));
 const ChatThread = lazy(() => import('./pages/ChatThread'));
 const AI = lazy(() => import('./pages/AI'));
 const Consents = lazy(() => import('./pages/Consents'));
+const Settings = lazy(() => import('./pages/Settings'));
 
 export default function App() {
   return (
@@ -27,7 +29,7 @@ export default function App() {
       <Routes>
         <Route path="/enter" element={<Enter />} />
         <Route path="/login" element={<RequireGuest><Login /></RequireGuest>} />
-        <Route element={<RequireAdmin><Layout /></RequireAdmin>}>
+        <Route element={<RequireAdmin><BadgesProvider><Layout /></BadgesProvider></RequireAdmin>}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/platforma" element={<Platform />} />
           <Route path="/foydalanuvchilar" element={<Users />} />
@@ -43,6 +45,7 @@ export default function App() {
           <Route path="/chat/:uid" element={<ChatThread />} />
           <Route path="/ai" element={<AI />} />
           <Route path="/rozilik" element={<Consents />} />
+          <Route path="/sozlamalar" element={<Settings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
