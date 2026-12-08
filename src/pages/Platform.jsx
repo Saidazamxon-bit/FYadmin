@@ -8,8 +8,6 @@ const LIMIT_FIELDS = [
   ['max_bots', 'Botlar'],
   ['max_bot_users', 'Bot foydalanuvchilari'],
   ['monthly_messages', 'Xabar / oy'],
-  ['max_members', 'Jamoa'],
-  ['max_api_keys', 'API kalitlar'],
 ];
 
 export default function Platform() {
