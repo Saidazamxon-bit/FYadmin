@@ -65,7 +65,7 @@ export default function Dashboard() {
             Number(bots.data?.summary?.paused) > 0 && { to: '/botlar?holat=paused', tone: 'neutral', icon: 'ban', text: `${bots.data.summary.paused} ta bot to‘xtatilgan` },
             pendingN > 0 && { to: '/sorovlar', tone: 'warning', icon: 'inbox', text: `${pendingN} ta so‘rov javob kutmoqda` },
             unread > 0 && { to: '/chat', tone: 'info', icon: 'chat', text: `Chatda ${unread} ta o‘qilmagan xabar` },
-            Number(p?.errors24h) > 0 && { to: '/platforma', tone: 'danger', icon: 'alert', text: `So‘nggi 24 soatda ${p.errors24h} ta xato` },
+            Number(p?.errors24h) > 0 && { to: '/tizim?tab=logs', tone: 'danger', icon: 'alert', text: `So‘nggi 24 soatda ${p.errors24h} ta xato — jurnalni ochish` },
             Number(p?.queuePending) > 0 && { to: '/platforma', tone: 'neutral', icon: 'clock', text: `Navbatda ${p.queuePending} ta xabar` },
           ].filter(Boolean);
 
@@ -83,6 +83,19 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <Alert tone="success">Hamma ishlar joyida — kutilayotgan so‘rov va o‘qilmagan xabar yo‘q.</Alert>
+              )}
+
+              {Array.isArray(p?.recentErrors) && p.recentErrors.length > 0 && (
+                <Card title="So‘nggi xatolar" padded={false}>
+                  <ul className="list">
+                    {p.recentErrors.map((e, i) => (
+                      <li key={i} className="list-row list-row-col">
+                        <span className="muted small">{e.time || 'vaqt noma’lum'} · {e.file}</span>
+                        <code className="small pre">{e.text}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
               )}
 
               <StatGrid>

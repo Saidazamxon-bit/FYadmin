@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAsync, useDebounced } from '../lib/hooks';
 import { formatDate } from '../lib/format';
@@ -114,7 +115,8 @@ function Logs() {
 }
 
 export default function System() {
-  const [tab, setTab] = useState('health');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') === 'logs' ? 'logs' : 'health');
   return (
     <div className="stack-lg">
       <PageHeader title="Tizim holati" subtitle="Server, baza, Telegram, fon jarayonlari va xato jurnallari — muammoni topish va tuzatish uchun" />
