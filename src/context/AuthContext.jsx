@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, setCsrfToken } from '../lib/api';
 
 const AuthContext = createContext(null);
@@ -27,9 +27,30 @@ export function AuthProvider({ children }) {
     });
   }, [refresh]);
 
-  // Sessiya tugasa (ADMIN_REQUIRED) — login sahifasiga qaytaramiz
+  // Biror so'rov ADMIN_REQUIRED qaytarsa — darhol chiqarib yubormaymiz: avval /auth/me orqali
+  // sessiyani qayta tekshiramiz (kirishdan keyingi parallel so'rovlar yoki bitta endpoint xatosi
+  // sabab "yolg'on chiqish" bo'lmasin). Faqat me ham admin emasligini tasdiqlasa — login sahifasi.
+  const checking = useRef(null);
   useEffect(() => {
-    const onUnauthorized = () => setStatus((s) => (s === 'admin' ? 'guest' : s));
+    const onUnauthorized = () => {
+      if (checking.current) return;
+      checking.current = (async () => {
+        try {
+          await new Promise((r) => setTimeout(r, 400));
+          let data = await api.get('/auth/me.php');
+          if (data?.role !== 'admin') {
+            await new Promise((r) => setTimeout(r, 1200));
+            data = await api.get('/auth/me.php');
+          }
+          setCsrfToken(data?.csrfToken ?? null);
+          if (data?.role !== 'admin') setStatus((s) => (s === 'admin' ? (data?.authenticated ? 'forbidden' : 'guest') : s));
+        } catch {
+          // Tarmoq xatosi — sessiyani saqlab qolamiz
+        } finally {
+          setTimeout(() => { checking.current = null; }, 3000);
+        }
+      })();
+    };
     window.addEventListener('admin:unauthorized', onUnauthorized);
     return () => window.removeEventListener('admin:unauthorized', onUnauthorized);
   }, []);
