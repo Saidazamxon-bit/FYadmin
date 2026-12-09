@@ -88,8 +88,8 @@ function PlanRow({ plan, onSaved }) {
             <Select value={f.webapp} onChange={set('webapp')}>{WEBAPP.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
           </Field>
           <Field label="Web App narxi"><Input type="number" min="0" value={f.webappNarx} onChange={set('webappNarx')} disabled={f.webapp !== 'pullik'} /></Field>
-          <Field label="Tezlik (1–3)">
-            <Select value={f.tezlik} onChange={set('tezlik')}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</Select>
+          <Field label="Tezlik (1 — eng tez, 5 — sekin)">
+            <Select value={f.tezlik} onChange={set('tezlik')}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</Select>
           </Field>
           <Field label="Muddat (kun)"><Input type="number" min="1" value={f.muddatKun} onChange={set('muddatKun')} /></Field>
         </div>
