@@ -4,7 +4,8 @@
 // Asosiy saytdagi proksidan farqi: faqat `admin/*` va `auth/*` yo'llariga ruxsat beriladi.
 export const config = { api: { bodyParser: false }, maxDuration: 30 };
 
-const BACKEND_ORIGIN = (process.env.BACKEND_ORIGIN || '').replace(/\/+$/, '');
+// Asosiy sayt (api/index.js) bilan bir xil zaxira manzil: env bo'lmasa ham ishlaydi.
+const BACKEND_ORIGIN = (process.env.BACKEND_ORIGIN || 'https://6a4cc7f182c08.xvest2.ru').replace(/\/+$/, '');
 const ALLOWED_PREFIXES = ['admin/', 'auth/'];
 
 async function readRawBody(req) {
