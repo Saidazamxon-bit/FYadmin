@@ -105,7 +105,7 @@ export default function Payments() {
                           <td><PayStatus p={p} /></td>
                           <td className="muted small clamp-cell">{p.note || '—'}</td>
                           <td className="ta-r nowrap">
-                            {Number(p.credited) !== 1 && p.status !== 'paid' && (p.status === 'pending' || p.source !== 'chek') && (
+                            {p.source !== 'karta' && Number(p.credited) !== 1 && p.status !== 'paid' && (p.status === 'pending' || p.source !== 'chek') && (
                               <div className="row gap-xs justify-end">
                                 <Button size="sm" variant={p.status === 'pending' ? 'primary' : 'secondary'} icon="check" title={p.status !== 'pending' ? 'Pul tushgan, lekin hisobga qo‘shilmagan bo‘lsa' : undefined} onClick={() => setModal({ p, amal: 'tasdiqla', summa: p.amount, xabar_yubor: true })}>Tasdiqlash</Button>
                                 {p.status === 'pending' && <Button size="sm" variant="danger-soft" icon="x" onClick={() => setModal({ p, amal: 'rad', sabab: '', xabar_yubor: true })}>Rad</Button>}

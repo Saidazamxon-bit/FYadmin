@@ -18,7 +18,7 @@ export const PAY_STATUS = {
   failed: ['Bekor / xato', 'danger'],
 };
 
-export const PAY_SOURCE = { humo: 'Humo', stars: 'Telegram Stars', chek: 'Chek (karta)' };
+export const PAY_SOURCE = { humo: 'Humo', karta: 'Karta avto-to‘lov', stars: 'Telegram Stars', chek: 'Chek (karta)' };
 
 export const AUDIT_LABELS = {
   'user.balance': 'Balans o‘zgartirildi',
