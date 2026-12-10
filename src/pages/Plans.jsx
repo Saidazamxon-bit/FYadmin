@@ -42,7 +42,7 @@ export default function Plans() {
 
 const FLAGS = [
   ['token_yangila', 'Bot tokenini almashtirishga ruxsat'],
-  ['otkazish', 'Balansni / bot egaligini o‘tkazishga ruxsat'],
+  ['otkazish', 'Bot egaligini boshqa foydalanuvchiga o‘tkazishga ruxsat'],
   ['chat_rasm', 'Chatda rasm yuborishga ruxsat'],
 ];
 
