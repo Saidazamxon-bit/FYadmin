@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAsync, useTitle } from '../lib/hooks';
-import { formatDate, formatMoney, formatNumber } from '../lib/format';
+import { formatDate, formatMoney, formatNumber, timeAgo } from '../lib/format';
 import { PAY_SOURCE, useAction, userName } from '../lib/admin';
 import FormModal from '../components/FormModal';
 import Icon from '../components/Icon';
@@ -43,7 +43,8 @@ export default function UserDetail() {
         {(d) => {
           const u = d.user;
           const extra = Object.entries(u).filter(([k, v]) => !SKIP.has(k) && v !== null && v !== '' && typeof v !== 'object');
-          const paidSum = d.payments.filter((p) => Number(p.credited) === 1).reduce((a, p) => a + Number(p.amount || 0), 0);
+          const fin = d.finance || {};
+          const paidSum = fin.deposited ?? d.payments.filter((p) => Number(p.credited) === 1).reduce((a, p) => a + Number(p.amount || 0), 0);
           const activeBots = d.bots.filter((b) => b.holat === 'active').length;
           return (
             <>
@@ -60,10 +61,12 @@ export default function UserDetail() {
               )}
 
               <StatGrid>
-                <StatCard icon="wallet" label="Balans" value={formatMoney(u.pul)} tone={Number(u.pul) < 0 ? 'danger' : undefined} />
+                <StatCard icon="wallet" label="Balans" value={formatMoney(u.pul)} tone={Number(u.pul) < 0 ? 'danger' : undefined} hint={fin.balance_days != null ? `~${formatNumber(fin.balance_days)} kunga yetadi` : undefined} />
                 <StatCard icon="crown" label="Tarif" value={d.plan?.nomi || u.tarif || 'Oddiy'} hint={u.tarif_muddat ? `${formatDate(u.tarif_muddat).slice(0, 10)} gacha` : undefined} />
+                <StatCard icon="trend" label="Jami to‘ldirgan" tone="success" value={formatMoney(paidSum)} hint={`${formatNumber(fin.deposit_count ?? 0)} ta to‘lov${fin.last_paid ? ` · oxirgi ${timeAgo(fin.last_paid)}` : ''}`} />
+                <StatCard icon="zap" label={fin.spent_exact ? 'Sarflagan' : 'Sarflagan (taxminiy)'} value={formatMoney(fin.spent ?? 0)} hint={fin.spent_exact ? 'balans tarixidan' : 'to‘ldirgan − hozirgi balans'} />
                 <StatCard icon="bot" label="Botlar" value={`${activeBots} / ${d.bots.length}`} hint="faol / jami" />
-                <StatCard icon="trend" label="Jami to‘lagan" tone="success" value={formatMoney(paidSum)} hint={`${d.payments.length} ta to‘lov`} />
+                <StatCard icon="clock" label="Botlar xarajati" value={`${formatMoney(fin.bots_daily ?? 0)} / kun`} hint={`~${formatMoney(fin.bots_monthly ?? 0)} / oy`} />
               </StatGrid>
 
               <Card title="Amallar">
@@ -90,8 +93,12 @@ export default function UserDetail() {
                     ['Tarif muddati', u.tarif_muddat ? formatDate(u.tarif_muddat) : null],
                     ['Taklif qilgan', d.referrals.referrer ? <Link className="link" to={`/foydalanuvchilar/${d.referrals.referrer}`}>{d.referrals.referrer}</Link> : null],
                     ['Taklif qilganlari', formatNumber(d.referrals.count)],
-                    ...extra.slice(0, 14).map(([k, v]) => [k, /sana|vaqt|_at$|date/i.test(k) ? formatDate(v) : String(v)]),
                   ]} />
+                  {extra.length > 0 && (
+                    <details className="mt"><summary className="muted small" style={{ cursor: 'pointer' }}>Texnik maydonlar ({extra.length})</summary>
+                      <KV items={extra.slice(0, 30).map(([k, v]) => [k, /sana|vaqt|_at$|date/i.test(k) ? formatDate(v) : String(v)])} />
+                    </details>
+                  )}
                 </Card>
                 <AuditCard items={d.audit} />
               </div>
@@ -112,6 +119,7 @@ export default function UserDetail() {
                     { key: 'turi', label: 'Turi', render: (b) => <span className="chip">{b.turi || '—'}</span> },
                     { key: 'kun', label: 'Qolgan', align: 'right', render: (b) => `${b.kun} kun` },
                     { key: 'narxi', label: 'Narx/kun', align: 'right', render: (b) => formatMoney(b.narxi) },
+                    { key: 'spent_est', label: 'Sarfi (taxm.)', align: 'right', render: (b) => <span title={`${b.days_running ?? 0} kun`}>{formatMoney(b.spent_est ?? 0)}</span> },
                     { key: 'holat', label: 'Holat', render: (b) => <BotHolat bot={b} /> },
                   ]} />
                 ))}
