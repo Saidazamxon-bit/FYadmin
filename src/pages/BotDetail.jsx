@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAsync, useTitle } from '../lib/hooks';
-import { formatDate, formatMoney, formatNumber, timeAgo } from '../lib/format';
+import { formatDate, formatMoney, formatNumber, formatCompact, timeAgo } from '../lib/format';
+import { BarChart } from '../components/Chart';
 import { auditDetails, auditLabel, useAction } from '../lib/admin';
 import FormModal from '../components/FormModal';
 import Icon from '../components/Icon';
 import { BotHolat } from './Bots';
 import {
-  Alert, AsyncView, Badge, Button, Card, EmptyState, Field, IdTag, Input, KV, PageHeader, RefreshButton, Switch, Textarea,
+  Alert, AsyncView, Badge, Button, Card, EmptyState, Field, IdTag, Input, KV, PageHeader, RefreshButton, StatCard, StatGrid, Switch, Textarea,
 } from '../components/ui';
 
 const EP = '/admin/x_bots.php';
@@ -21,6 +22,116 @@ function Check({ ok, children, hint }) {
       <span className="grow">{children}</span>
       {hint && <span className="muted small">{hint}</span>}
     </li>
+  );
+}
+
+const ST = { approved: ['success', 'Tasdiqlangan'], pending: ['warning', 'Kutilmoqda'], rejected: ['danger', 'Rad etilgan'], paid: ['success', 'To‘langan'], expired: ['neutral', 'Muddati o‘tgan'] };
+const stBadge = (s) => { const [tone, label] = ST[s] || ['neutral', s || '—']; return <Badge tone={tone}>{label}</Badge>; };
+
+/** Botning haqiqiy ko‘rsatkichlari: obunachilar, kontent, tushum, to‘lovlar */
+function BotStats({ st, bot }) {
+  const u = st.users || {};
+  const r = st.revenue || {};
+  const c = st.content;
+  const ap = st.autopay;
+  const ev = st.events;
+  const cur = st.currency || 'so‘m';
+  const money = (n) => `${formatNumber(Math.round(Number(n) || 0))} ${cur}`;
+  const sr = st.series || [];
+  const series = (k) => sr.map((x) => ({ date: x.date, value: x[k] }));
+  const hasSeries = (k) => sr.some((x) => Number(x[k]) > 0);
+
+  return (
+    <>
+      {!st.folder && <Alert tone="warning">Server’da bot papkasi topilmadi — kontent va to‘lov ma’lumotlarini o‘qib bo‘lmadi, faqat baza/analitika ko‘rsatiladi.</Alert>}
+      <StatGrid>
+        <StatCard icon="users" label="Obunachilar" value={formatNumber(u.total)} hint={u.partial ? 'taxminiy (juda ko‘p)' : `bugun +${formatNumber(u.today)} · 7 kun +${formatNumber(u.week)}`} />
+        <StatCard icon="zap" label="Faol (7 kun)" value={formatNumber(u.active_week)} hint={`bugun ${formatNumber(u.active_today)}${u.banned ? ` · bloklangan ${formatNumber(u.banned)}` : ''}`} />
+        {c?.kind === 'kino' && <StatCard icon="file" label="Kinolar" value={formatNumber(c.movies)} hint={`${formatNumber(c.parts)} qism · pullik ${formatNumber(c.paid)}`} />}
+        {c?.kind === 'kino' && <StatCard icon="eye" label="Ko‘rishlar" value={formatCompact(c.views)} title={formatNumber(c.views)} hint={`${formatNumber(c.buyers)} ta xarid ochilgan`} />}
+        <StatCard icon="wallet" tone="success" label="Jami tushum" value={money(r.total)} title={money(r.total)} hint={`bu oy ${money(r.month)}`} />
+        <StatCard icon="check" label="To‘lovlar" value={formatNumber(r.approved)} hint={`kutilmoqda ${formatNumber(r.pending || 0)}${r.avg ? ` · o‘rtacha ${money(r.avg)}` : ''}`} />
+      </StatGrid>
+      {r.from_events && <p className="muted small">Tushum analitika hodisalaridan olingan (botda buyurtmalar fayli yo‘q).</p>}
+
+      <div className="grid-2">
+        <Card title="Yangi obunachilar (30 kun)"><BarChart series={series('new_users')} height={120} /></Card>
+        <Card title="Tushum (30 kun)"><BarChart series={series('revenue')} height={120} format={money} tone="success" /></Card>
+      </div>
+      {hasSeries('active') && <Card title="Kunlik faol foydalanuvchilar"><BarChart series={series('active')} height={100} /></Card>}
+
+      <div className="grid-2">
+        <Card title="Bot ichidagi to‘lovlar" padded={false}>
+          {!r.recent?.length ? <EmptyState icon="wallet" title="Hali to‘lov yo‘q" /> : (
+            <ul className="list">
+              {r.recent.map((o) => (
+                <li key={o.id} className="list-row">
+                  <div className="grow minw0">
+                    <div className="item-title">{o.item || 'To‘lov'} · {money(o.price)}</div>
+                    <div className="muted small">{o.user || o.user_id} · {formatDate(o.created)}{o.source ? ` · ${o.source}` : ''}</div>
+                  </div>
+                  {stBadge(o.status)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title={c?.kind === 'kino' ? 'Eng ko‘p ko‘rilgan kinolar' : 'Kontent'} padded={false}>
+          {c?.kind === 'kino' ? (
+            !c.top?.length ? <EmptyState icon="file" title="Kino qo‘shilmagan" /> : (
+              <ul className="list">
+                {c.top.map((m) => (
+                  <li key={m.id} className="list-row">
+                    <div className="grow minw0"><div className="item-title">{m.title || `#${m.id}`}</div><div className="muted small">{m.price > 0 ? money(m.price) : 'Bepul'} · {formatNumber(m.buyers)} xarid</div></div>
+                    <b>{formatNumber(m.views)}</b>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : c?.folders?.length ? (
+            <ul className="list">{c.folders.map((f) => <li key={f.name} className="list-row"><div className="grow">{f.name}</div><b>{formatNumber(f.count)}</b></li>)}</ul>
+          ) : <EmptyState icon="inbox" title="Kontent ma’lumoti yo‘q" body="Bu bot turi uchun kontent hisoblagichi hali ulanmagan." />}
+        </Card>
+      </div>
+
+      <div className="grid-2">
+        {ap && (
+          <Card title="Karta avto-to‘lovlari" padded={false}>
+            <div style={{ padding: '12px 16px' }}>
+              <KV items={[
+                ['To‘langan', `${formatNumber(ap.paid_count)} ta · ${money(ap.paid_sum)}`],
+                ['Hisobga o‘tgan', money(ap.credited_sum)],
+                ['Kutilmoqda', formatNumber(ap.pending)],
+                ['Muddati o‘tgan', formatNumber(ap.expired)],
+              ]} />
+            </div>
+            {ap.recent?.length > 0 && (
+              <ul className="list">
+                {ap.recent.map((p) => (
+                  <li key={p.id} className="list-row">
+                    <div className="grow minw0"><div className="item-title">{money(p.amount)} · ••{p.last4}</div><div className="muted small">{p.user_id} · {formatDate(p.created)}</div></div>
+                    {stBadge(p.status)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+        <Card title="Faollik va xarajat">
+          <KV items={[
+            ...(ev ? [
+              ['/start (90 kun)', formatNumber(ev.starts)],
+              ['Xabarlar (90 kun)', formatNumber(ev.messages)],
+              ['Tugma bosishlar (90 kun)', formatNumber(ev.clicks)],
+              ['Xatolar (90 kun)', formatNumber(ev.errors)],
+            ] : []),
+            ...(st.messages ? [['Yuborilgan xabarlar (shu oy)', formatNumber(st.messages.month)], ['O‘tgan oy', formatNumber(st.messages.prev)]] : []),
+            ['Platforma narxi', `${formatMoney(st.platform?.daily)} / kun (~${formatMoney(st.platform?.monthly)} / oy)`],
+            ['Oldindan to‘langan', `${formatNumber(st.platform?.days_left)} kun · ${formatMoney(st.platform?.prepaid)}`],
+          ]} />
+        </Card>
+      </div>
+    </>
   );
 }
 
@@ -67,6 +178,8 @@ export default function BotDetail() {
                 <Alert tone="danger"><b>Muammolar:</b><ul className="mt-xs">{problems.map((p) => <li key={p}>{p}</li>)}</ul></Alert>
               )}
 
+              {d.stats && <BotStats st={d.stats} bot={b} />}
+
               <div className="grid-2">
                 <Card title="Ma’lumotlar" actions={<BotHolat bot={b} />}>
                   <KV items={[
@@ -74,7 +187,7 @@ export default function BotDetail() {
                     ['Turi', <span className="chip">{b.turi || '—'}</span>],
                     ['Qolgan muddat', <b>{formatNumber(b.kun)} kun</b>],
                     ['Kunlik narx', formatMoney(b.narxi)],
-                    ['Obunachilar', formatNumber(d.users)],
+                    ['Obunachilar', formatNumber(d.stats?.users?.total ?? d.users ?? 0)],
                     ['Yaratilgan', formatDate(b.vaqti)],
                     ['Shablon bot', d.isTemplate ? 'Ha' : 'Yo‘q'],
                     ['Bazadagi ID', <IdTag id={b.id} />],

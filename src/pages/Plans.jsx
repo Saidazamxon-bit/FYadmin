@@ -48,7 +48,6 @@ const FLAGS = [
 
 const LIMITS = [
   ['max_bots', 'Botlar soni', '0 = cheksiz'],
-  ['monthly_messages', 'Xabarlar / oy', '0 = cheksiz'],
   ['max_bot_users', 'Bot foydalanuvchilari (har bot)', '0 = cheksiz'],
   ['max_members', 'Jamoa a’zolari', '0 = cheksiz'],
   ['max_api_keys', 'API kalitlar', '0 = cheksiz'],
@@ -70,7 +69,6 @@ function toForm(plan) {
     chat_rasm: !!plan.chat_rasm,
     token_yangila: !!plan.token_yangila,
     max_bots: plan.limits?.max_bots ?? 0,
-    monthly_messages: plan.limits?.monthly_messages ?? 0,
     max_bot_users: plan.limits?.max_bot_users ?? 0,
     max_members: plan.limits?.max_members ?? 0,
     max_api_keys: plan.limits?.max_api_keys ?? 0,
@@ -114,7 +112,6 @@ function PlanForm({ plan, botTariffs, onSaved }) {
         token_yangila: form.token_yangila,
         limits: {
           max_bots: form.max_bots,
-          monthly_messages: form.monthly_messages,
           max_bot_users: form.max_bot_users,
           max_members: form.max_members,
           max_api_keys: form.max_api_keys,
