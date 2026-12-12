@@ -47,12 +47,24 @@ function BotStats({ st, bot }) {
       <StatGrid>
         <StatCard icon="users" label="Obunachilar" value={formatNumber(u.total)} hint={u.partial ? 'taxminiy (juda ko‘p)' : `bugun +${formatNumber(u.today)} · 7 kun +${formatNumber(u.week)}`} />
         <StatCard icon="zap" label="Faol (7 kun)" value={formatNumber(u.active_week)} hint={`bugun ${formatNumber(u.active_today)}${u.banned ? ` · bloklangan ${formatNumber(u.banned)}` : ''}`} />
+        {c?.kind === 'count' && <StatCard icon="file" label={c.unit} value={formatNumber(c.count)} />}
         {c?.kind === 'kino' && <StatCard icon="file" label="Kinolar" value={formatNumber(c.movies)} hint={`${formatNumber(c.parts)} qism · pullik ${formatNumber(c.paid)}`} />}
         {c?.kind === 'kino' && <StatCard icon="eye" label="Ko‘rishlar" value={formatCompact(c.views)} title={formatNumber(c.views)} hint={`${formatNumber(c.buyers)} ta xarid ochilgan`} />}
         <StatCard icon="wallet" tone="success" label="Jami tushum" value={money(r.total)} title={money(r.total)} hint={`bu oy ${money(r.month)}`} />
         <StatCard icon="check" label="To‘lovlar" value={formatNumber(r.approved)} hint={`kutilmoqda ${formatNumber(r.pending || 0)}${r.avg ? ` · o‘rtacha ${money(r.avg)}` : ''}`} />
       </StatGrid>
       {r.from_events && <p className="muted small">Tushum analitika hodisalaridan olingan (botda buyurtmalar fayli yo‘q).</p>}
+
+      {st.subscription && (
+        <Card title="Bot tarifi" actions={<Badge tone={st.subscription.status === 'active' ? 'success' : 'warning'}>{st.subscription.status === 'active' ? 'Faol' : st.subscription.status}</Badge>}>
+          <KV items={[
+            ['Tarif', <b>{st.subscription.plan}{st.subscription.free ? ' (bepul davr)' : ''}</b>],
+            ['Narxi', `${formatMoney(st.subscription.price_month)} / oy`],
+            ['Tugaydi', `${formatDate(st.subscription.expires_at)} · ${formatNumber(st.subscription.days_left)} kun qoldi`],
+            ...st.subscription.usage.filter((x) => x.used !== null).map((x) => [x.label, `${formatNumber(x.used)} / ${x.limit > 0 ? formatNumber(x.limit) : 'cheksiz'}`]),
+          ]} />
+        </Card>
+      )}
 
       <div className="grid-2">
         <Card title="Yangi obunachilar (30 kun)"><BarChart series={series('new_users')} height={120} /></Card>

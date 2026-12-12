@@ -101,7 +101,8 @@ export default function Dashboard() {
               <StatGrid>
                 <StatCard icon="users" label="Foydalanuvchilar" value={formatNumber(stats.totalUsers)} to="/foydalanuvchilar"
                   hint={Number(stats.todayUsers) > 0 ? `Bugun +${formatNumber(stats.todayUsers)}` : undefined} />
-                <StatCard icon="bot" label="Faol botlar" value={formatNumber(stats.activeBots)} tone="info" to="/botlar" hint={bots.data ? `Jami ${formatNumber(bots.data.summary.total)}` : undefined} />
+                <StatCard icon="bot" label="Faol botlar" value={formatNumber(stats.activeBots)} tone="info" to="/botlar" hint={stats.botsToday > 0 ? `Bugun +${formatNumber(stats.botsToday)}` : (bots.data ? `Jami ${formatNumber(bots.data.summary.total)}` : undefined)} />
+                {stats.revenueMonth !== undefined && <StatCard icon="trend" label="Tushum (bu oy)" value={formatCompact(stats.revenueMonth)} title={formatMoney(stats.revenueMonth)} tone="success" to="/tolovlar" hint={`bugun ${formatMoney(stats.revenueToday || 0)}`} />}
                 <StatCard icon="wallet" label="Umumiy balans" value={formatCompact(stats.totalBalance)} title={formatMoney(stats.totalBalance)} tone="warn" hint="so‘m, foydalanuvchilar hisobida" />
                 {p ? (
                   <StatCard icon="trend" label="Daromad (30 kun)" value={formatCompact(p.revenue30d)} title={formatMoney(p.revenue30d)} tone="success" hint="so‘m" to="/tolovlar" />

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { useAsync, useUnsavedWarning } from '../lib/hooks';
 import { errMsg, formatNumber } from '../lib/format';
-import { AsyncView, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Switch, Textarea, useToast } from '../components/ui';
+import BillingPlans from './BillingPlans';
+import { Alert, AsyncView, Tabs, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Switch, Textarea, useToast } from '../components/ui';
 
 const TURLAR = {
   anime: 'Anime Bot', starska: 'Starska Bot', aichat: 'AI Chat Bot', flow: 'AI Bot',
@@ -11,11 +12,10 @@ const TURLAR = {
 };
 const WEBAPP = [['yopiq', 'Yopiq'], ['pullik', 'Pullik qo‘shimcha'], ['bor', 'Tarifga kiritilgan']];
 
-export default function BotPlans() {
+export function LegacyBotPlans() {
   const state = useAsync(() => api.get('/admin/bot_tariflar.php'), []);
   return (
     <>
-      <PageHeader title="Bot tariflari" subtitle="Har bir bot turi uchun alohida tariflar" />
       <AsyncView state={state}>
         {({ tariflar = [] }) => {
           if (tariflar.length === 0) return <Card><EmptyState icon="layers" title="Bot tariflari topilmadi" /></Card>;
@@ -112,4 +112,20 @@ function PlanRow({ plan, onSaved }) {
 function sameForm(a, b) {
   const n = (v) => (typeof v === 'boolean' || v === null || v === undefined ? v : typeof v === 'object' ? JSON.stringify(v) : String(v).trim());
   return Object.keys(b).every((k) => n(a[k]) === n(b[k]));
+}
+
+export default function BotPlans() {
+  const [tab, setTab] = useState('billing');
+  return (
+    <div className="stack-lg">
+      <PageHeader title="Bot tariflari" subtitle="Har bir bot uchun alohida to‘lanadigan tariflar (Start / Pro / Biznes / Premium)" />
+      <Tabs value={tab} onChange={setTab} items={[['billing', 'Tariflar'], ['legacy', 'Eski zinapoya (bot turi bo‘yicha)']]} />
+      {tab === 'billing' ? <BillingPlans /> : (
+        <>
+          <Alert tone="info">Bu eski tizim: har bir bot turi uchun alohida «Tarif 1–5» zinapoyasi. Saytda ko‘rinadigan asosiy tariflar «Tariflar» bo‘limida.</Alert>
+          <LegacyBotPlans />
+        </>
+      )}
+    </div>
+  );
 }
